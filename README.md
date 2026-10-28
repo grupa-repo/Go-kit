@@ -21,7 +21,7 @@ The module path is lowercase, although the repository is named `Go-kit`. GitHub 
 | `sqlpool` | Opens a `database/sql` pool with explicit connection limits and refuses an unlimited one. The caller imports the driver. |
 | `appenv` | `IsDeployed` and `DocsEnabled`: the two decisions that depend on the `APP_ENV` name, each failing safe for an unrecognised one. |
 | `secret` | `Fingerprint`: a short hash for comparing a secret across services without printing it. |
-| `applog` | The services' logger: zerolog JSON on stdout, levelled, with `WithReqID` to stamp a request's lines. Takes hooks, so it does not import an error tracker itself. |
+| `applog` | The services' logger: zerolog JSON on stdout, levelled, with `Ctx(ctx)` to stamp a request's lines with `request_id`. Takes hooks, so it does not import an error tracker itself. |
 | `appsentry` | `Init` for Sentry, with credential headers scrubbed from every event, and `Hook`, which reports logged errors at their severity. Does nothing without a DSN. |
 
 ```go

@@ -2,6 +2,7 @@ package applog_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -131,7 +132,31 @@ func TestWithReqID(t *testing.T) {
 		t.Fatalf("id = %q, want abc-123", id)
 	}
 	z.Info().Msg("handled")
-	if m := line(t, &buf); m[requestid.Header] != "abc-123" {
+	if m := line(t, &buf); m[applog.FieldRequestID] != "abc-123" {
 		t.Errorf("line does not carry the request id: %v", m)
+	}
+}
+
+func TestCtx(t *testing.T) {
+	var buf bytes.Buffer
+	l := applog.New(applog.Options{Output: &buf})
+
+	if got := l.Ctx(context.Background()); got != l {
+		t.Errorf("Ctx without an identifier returned a new logger")
+	}
+
+	l.Ctx(requestid.NewContext(context.Background(), "abc-123")).Warn().Msg("handled")
+	m := line(t, &buf)
+	if m[applog.FieldRequestID] != "abc-123" || m["level"] != "warn" {
+		t.Errorf("unexpected line: %v", m)
+	}
+	if _, ok := m[requestid.Header]; ok {
+		t.Errorf("line carries the header name as a field: %v", m)
+	}
+
+	buf.Reset()
+	l.Info().Msg("plain")
+	if _, ok := line(t, &buf)[applog.FieldRequestID]; ok {
+		t.Errorf("Ctx changed the logger it was called on")
 	}
 }

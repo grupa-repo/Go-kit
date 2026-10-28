@@ -4,6 +4,7 @@
 package applog
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"os"
@@ -32,6 +33,11 @@ type Options struct {
 	// error tracker sees what is logged without this package importing one.
 	Hooks []zerolog.Hook
 }
+
+// FieldRequestID is the field a request's identifier is logged under. It is
+// the same name in every service, so one search finds a request's lines in all
+// of them.
+const FieldRequestID = "request_id"
 
 // Logger is a levelled logger. Create one at startup and pass it down.
 type Logger struct {
@@ -65,15 +71,29 @@ func New(o Options) *Logger {
 	return &Logger{z: z}
 }
 
+// Ctx returns a logger that stamps every line with the identifier of the
+// request ctx belongs to, or l itself when ctx carries none. A handler logs
+// through l.Ctx(r.Context()); work that outlives the request gets the same
+// lines by carrying the identifier in requestid.NewContext.
+func (l *Logger) Ctx(ctx context.Context) *Logger {
+	id := requestid.FromContext(ctx)
+	if id == "" {
+		return l
+	}
+	return &Logger{z: l.z.With().Str(FieldRequestID, id).Logger()}
+}
+
 // WithReqID returns a logger that stamps every line with the request's
 // identifier, and the identifier itself. Without one in the request's context
 // it returns the plain logger and "".
+//
+// Deprecated: use Ctx, which keeps the *Logger type and needs only a context.
 func (l *Logger) WithReqID(r *http.Request) (zerolog.Logger, string) {
 	id := requestid.FromContext(r.Context())
 	if id == "" {
 		return l.z, ""
 	}
-	return l.z.With().Str(requestid.Header, id).Logger(), id
+	return l.z.With().Str(FieldRequestID, id).Logger(), id
 }
 
 // Fatal starts an event that exits the process with status 1 once it is sent.
