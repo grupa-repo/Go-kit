@@ -108,7 +108,7 @@ func (hook) Run(_ *zerolog.Event, level zerolog.Level, msg string) {
 		return
 	}
 	hub := sentry.CurrentHub().Clone()
-	if hub.Client() == nil {
+	if !hub.Client().IsEnabled() {
 		return
 	}
 	hub.WithScope(func(scope *sentry.Scope) {
