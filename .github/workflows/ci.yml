@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: ["main"]
 
+# Read-only token. Nothing in this workflow writes to the repository; a job
+# that ever needs more should ask for it itself.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
