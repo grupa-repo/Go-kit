@@ -12,6 +12,7 @@
 - `apperr/` — errors whose message is safe for an API caller; `Message(err)` extracts it, `""` otherwise.
 - `problem/` — the `application/problem+json` error body.
 - `requestid/` — `X-Request-ID` middleware and `FromContext`. Rejects inbound values that are unsafe to log.
+- `httpsonly/` — `New(errorCode)` middleware keyed on `X-Forwarded-Proto`: plain-HTTP `GET`/`HEAD` → 308 to https, any other plain-HTTP request (WebSocket upgrades too) → 403 problem body, HTTPS → `Strict-Transport-Security`. The last value of the header wins (the proxy's own). No header passes through, which is what keeps local runs and tests working. The error code is the caller's, since each service keeps its own style.
 - `httpjson/` — `Write` and `Decode` (1 MiB cap, `ErrNoBody`, `ErrTooLarge`).
 - `apidocs/` — `Register(router, enabled, title, spec)`; disabled means not registered, so the paths 404. `Router` is a one-method interface chi satisfies.
 - `sqlpool/` — `Open(ctx, driver, dsn, Limits)`; `MaxOpen` is required. Tests use a fake `database/sql` driver, no database.
