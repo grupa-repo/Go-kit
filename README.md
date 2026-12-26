@@ -16,6 +16,7 @@ The module path is lowercase, although the repository is named `Go-kit`. GitHub 
 | `problem` | The `application/problem+json` error body, with the `error_code` field clients switch on. |
 | `requestid` | Middleware that takes `X-Request-ID` or generates one, plus `FromContext` to read it back for logging. |
 | `httpsonly` | Middleware for a service behind a TLS-terminating proxy: redirects plain-HTTP `GET`/`HEAD` to https, refuses other plain-HTTP requests (WebSocket upgrades included) with 403, and sets HSTS on HTTPS responses. No `X-Forwarded-Proto` means no proxy, so local runs and tests pass through. |
+| `ratelimit` | A per-key token bucket (`Burst` at once, then one every `Every`) and middleware that answers 429 with `Retry-After` and a problem body. `ClientIP` reads the proxy's `X-Forwarded-For` entry. Counts are in memory, per process. |
 | `httpserver` | Runs an HTTP server that drains in-flight requests when its context is cancelled, with `SignalContext` for SIGTERM. |
 | `httpjson` | `Write` a JSON response; `Decode` a request body, capped at 1 MiB. |
 | `apidocs` | Serves an OpenAPI document and a Scalar viewer at `/docs`, registered only when enabled. |
