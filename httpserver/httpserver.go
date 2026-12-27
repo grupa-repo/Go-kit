@@ -26,6 +26,26 @@ const (
 	// DefaultReadHeaderTimeout stops a connection that opens and then sends
 	// nothing from being held open indefinitely.
 	DefaultReadHeaderTimeout = 10 * time.Second
+
+	// DefaultReadTimeout bounds reading a whole request, body included, so a
+	// client that trickles its body cannot hold a goroutine and its buffers
+	// for as long as it likes.
+	DefaultReadTimeout = 30 * time.Second
+
+	// DefaultWriteTimeout bounds a request from the end of its headers to the
+	// end of its response. It is just over the 30 seconds Heroku's router
+	// gives a dyno to start responding, so on Heroku the router's H12 fires
+	// first and names the slow request; this is the backstop anywhere else.
+	// It does not stop a handler, only its writes.
+	DefaultWriteTimeout = 35 * time.Second
+
+	// DefaultIdleTimeout is how long a kept-alive connection may wait for its
+	// next request. It must be longer than the proxy's own idle timeout, or
+	// the server can close a connection just as the proxy sends a request on
+	// it. Heroku's router closes idle connections to a dyno after 90 seconds
+	// and asks for at least that; Go's default would be ReadTimeout, which is
+	// shorter.
+	DefaultIdleTimeout = 120 * time.Second
 )
 
 // Server is the configuration for one run. Addr and Handler are required.
@@ -37,6 +57,16 @@ type Server struct {
 	// headers. It covers a WebSocket handshake but not the connection after
 	// the upgrade. Zero means DefaultReadHeaderTimeout.
 	ReadHeaderTimeout time.Duration
+
+	// ReadTimeout, WriteTimeout and IdleTimeout are http.Server's. Zero means
+	// DefaultReadTimeout, DefaultWriteTimeout and DefaultIdleTimeout.
+	//
+	// A WebSocket handler must set its own deadlines right after the upgrade:
+	// the hijacked connection keeps the read and write deadlines this server
+	// set for the handshake.
+	ReadTimeout  time.Duration
+	WriteTimeout time.Duration
+	IdleTimeout  time.Duration
 
 	// ShutdownTimeout bounds the drain of in-flight requests once the context
 	// is cancelled. Zero means DefaultShutdownTimeout.
@@ -71,6 +101,9 @@ func (s Server) Serve(ctx context.Context, ln net.Listener) error {
 	srv := &http.Server{
 		Handler:           s.Handler,
 		ReadHeaderTimeout: orDefault(s.ReadHeaderTimeout, DefaultReadHeaderTimeout),
+		ReadTimeout:       orDefault(s.ReadTimeout, DefaultReadTimeout),
+		WriteTimeout:      orDefault(s.WriteTimeout, DefaultWriteTimeout),
+		IdleTimeout:       orDefault(s.IdleTimeout, DefaultIdleTimeout),
 	}
 	if s.OnListening != nil {
 		s.OnListening(ln.Addr())

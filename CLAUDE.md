@@ -14,12 +14,12 @@
 - `requestid/` — `X-Request-ID` middleware and `FromContext`. Rejects inbound values that are unsafe to log.
 - `httpsonly/` — `New(errorCode)` middleware keyed on `X-Forwarded-Proto`: plain-HTTP `GET`/`HEAD` → 308 to https, any other plain-HTTP request (WebSocket upgrades too) → 403 problem body, HTTPS → `Strict-Transport-Security`. The last value of the header wins (the proxy's own). No header passes through, which is what keeps local runs and tests working. The error code is the caller's, since each service keeps its own style.
 - `ratelimit/` — `New(Rate{Burst, Every})` token buckets per key; `Middleware(l, key, errorCode)` answers 429 with `Retry-After` (whole seconds, at least 1), and an empty key is not counted; `Refuse` for a handler that checks a `Limiter` itself; `ClientIP` takes the last `X-Forwarded-For` entry, the same rule as auth-service. In memory, per process: right for one dyno, wrong once a service scales out. Tests set the clock through `export_test.go`.
-- `httpjson/` — `Write` and `Decode` (1 MiB cap, `ErrNoBody`, `ErrTooLarge`).
+- `httpjson/` — `Write` and `Decode` (1 MiB cap, `ErrNoBody`, `ErrTooLarge`). `LimitBodies(max, errorCode)` middleware: 413 for a declared length over `max`, `http.MaxBytesReader` on anything else.
 - `apidocs/` — `Register(router, enabled, title, spec)`; disabled means not registered, so the paths 404. `Router` is a one-method interface chi satisfies.
 - `sqlpool/` — `Open(ctx, driver, dsn, Limits)`; `MaxOpen` is required. Tests use a fake `database/sql` driver, no database.
 - `appenv/` — `IsDeployed` (deny-list of local names) and `DocsEnabled` (allow-list). The opposite shapes are deliberate; do not unify them.
 - `secret/` — `Fingerprint`. Its output is compared across services and tools, so the algorithm must never change; the test pins known values.
-- `httpserver/` — `Server.Run(ctx)` drains in-flight requests on cancel; `SignalContext` cancels on SIGINT/SIGTERM. Tests use `Serve` on a `127.0.0.1:0` listener.
+- `httpserver/` — `Server.Run(ctx)` drains in-flight requests on cancel; `SignalContext` cancels on SIGINT/SIGTERM. Tests use `Serve` on a `127.0.0.1:0` listener. Default timeouts: read 30 s, write 35 s (just past Heroku's 30 s first-byte limit, so the router's H12 fires first), idle 120 s (must stay over the router's 90 s, or the server races it closing idle connections). A WebSocket handler must set its own deadlines after the upgrade.
 - `applog/` — `New(Options)` returns an independent `*Logger` each call (no singleton). `ParseLevel` maps unknown names to info. `Ctx(ctx)` stamps `request_id` (`FieldRequestID`, shared by every service); `WithReqID` is deprecated. Takes `Hooks`; it must not import sentry-go.
 - `appsentry/` — `Init(Options)` and `Hook()`. The hook is a no-op until `Init` enables a client, and flushes on a fatal event because the process exits before a deferred flush runs. Tests swap the transport through `export_test.go`; nothing is sent.
 

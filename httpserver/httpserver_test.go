@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -170,5 +171,47 @@ func TestSignalContextStopReleasesIt(t *testing.T) {
 	case <-ctx.Done():
 	case <-time.After(time.Second):
 		t.Error("stop did not cancel the context")
+	}
+}
+
+// A client that sends its headers and then trickles its body must not hold the
+// handler past ReadTimeout.
+func TestReadTimeoutEndsASlowBody(t *testing.T) {
+	readErr := make(chan error, 1)
+	url, _, _ := start(t, httpserver.Server{
+		ReadTimeout: 200 * time.Millisecond,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, err := io.ReadAll(r.Body)
+			readErr <- err
+		}),
+	})
+
+	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	defer conn.Close()
+	if _, err := io.WriteString(conn, "POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nab"); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	select {
+	case err := <-readErr:
+		if err == nil {
+			t.Fatal("the body read succeeded with 98 bytes missing")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the handler was still reading a stalled body after 3s")
+	}
+}
+
+// Heroku's router closes idle connections after 90 s and asks servers to wait
+// at least that long, so the router, not the server, closes them.
+func TestDefaultIdleTimeoutOutlastsTheRouter(t *testing.T) {
+	if httpserver.DefaultIdleTimeout < 90*time.Second {
+		t.Fatalf("DefaultIdleTimeout %v is shorter than the router's 90 s", httpserver.DefaultIdleTimeout)
+	}
+	if httpserver.DefaultWriteTimeout <= 30*time.Second {
+		t.Fatalf("DefaultWriteTimeout %v would fire before the router's 30 s", httpserver.DefaultWriteTimeout)
 	}
 }

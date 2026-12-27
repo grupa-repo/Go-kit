@@ -17,8 +17,8 @@ The module path is lowercase, although the repository is named `Go-kit`. GitHub 
 | `requestid` | Middleware that takes `X-Request-ID` or generates one, plus `FromContext` to read it back for logging. |
 | `httpsonly` | Middleware for a service behind a TLS-terminating proxy: redirects plain-HTTP `GET`/`HEAD` to https, refuses other plain-HTTP requests (WebSocket upgrades included) with 403, and sets HSTS on HTTPS responses. No `X-Forwarded-Proto` means no proxy, so local runs and tests pass through. |
 | `ratelimit` | A per-key token bucket (`Burst` at once, then one every `Every`) and middleware that answers 429 with `Retry-After` and a problem body. `ClientIP` reads the proxy's `X-Forwarded-For` entry. Counts are in memory, per process. |
-| `httpserver` | Runs an HTTP server that drains in-flight requests when its context is cancelled, with `SignalContext` for SIGTERM. |
-| `httpjson` | `Write` a JSON response; `Decode` a request body, capped at 1 MiB. |
+| `httpserver` | Runs an HTTP server that drains in-flight requests when its context is cancelled, with `SignalContext` for SIGTERM. Sets read (30 s), write (35 s) and idle (120 s) timeouts by default, sized around Heroku's router. |
+| `httpjson` | `Write` a JSON response; `Decode` a request body, capped at 1 MiB; `LimitBodies` middleware caps every body for handlers that decode their own (413 when the declared length is over). |
 | `apidocs` | Serves an OpenAPI document and a Scalar viewer at `/docs`, registered only when enabled. |
 | `sqlpool` | Opens a `database/sql` pool with explicit connection limits and refuses an unlimited one. The caller imports the driver. |
 | `appenv` | `IsDeployed` and `DocsEnabled`: the two decisions that depend on the `APP_ENV` name, each failing safe for an unrecognised one. |
