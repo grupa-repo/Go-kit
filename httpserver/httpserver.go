@@ -61,9 +61,9 @@ type Server struct {
 	// ReadTimeout, WriteTimeout and IdleTimeout are http.Server's. Zero means
 	// DefaultReadTimeout, DefaultWriteTimeout and DefaultIdleTimeout.
 	//
-	// A WebSocket handler must set its own deadlines right after the upgrade:
-	// the hijacked connection keeps the read and write deadlines this server
-	// set for the handshake.
+	// They do not reach a WebSocket after its upgrade: net/http clears a
+	// connection's deadlines when it is hijacked, so a socket's liveness is
+	// its handler's own (read deadlines, pings).
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 	IdleTimeout  time.Duration
